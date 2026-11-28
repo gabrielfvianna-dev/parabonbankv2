@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useFocusEffect, useRouter } from "expo-router";
 import {
   ScrollView,
@@ -7,6 +7,9 @@ import {
   View,
   Pressable,
   ActivityIndicator,
+  BackHandler,
+  Platform,
+  ToastAndroid,
 } from "react-native";
 
 import theme from "../constants/theme";
@@ -15,6 +18,34 @@ import { apiRequest } from "../services/api";
 export default function Dashboard() {
   const router = useRouter();
   const [showBalance, setShowBalance] = useState(true);
+  const lastBackPress = useRef(0);
+
+  // No dashboard, o primeiro toque avisa; o segundo encerra o aplicativo.
+  // O listener só fica ativo enquanto o Dashboard estiver em foco.
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        const now = Date.now();
+        if (now - lastBackPress.current < 2500) {
+          lastBackPress.current = 0;
+          BackHandler.exitApp();
+          return true;
+        }
+
+        lastBackPress.current = now;
+        if (Platform.OS === "android") {
+          ToastAndroid.show(
+            "Clique novamente para sair do app",
+            ToastAndroid.LONG
+          );
+        }
+        return true;
+      };
+
+      const subscription = BackHandler.addEventListener("hardwareBackPress", onBackPress);
+      return () => subscription.remove();
+    }, [])
+  );
 
   const [cliente, setCliente] = useState(null);
   const [conta, setConta] = useState(null);
@@ -99,11 +130,16 @@ useFocusEffect(
           </Text>
         </View>
 
-        <View style={styles.avatar}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Abrir perfil do usuário"
+          onPress={() => router.push("/perfil")}
+          style={({ pressed }) => [styles.avatar, pressed && styles.pressed]}
+        >
           <Text style={styles.avatarText}>
-            {cliente?.fullName?.charAt(0)?.toUpperCase() || "U"}
+            {cliente?.fullName?.trim()?.charAt(0)?.toUpperCase() || "U"}
           </Text>
-        </View>
+        </Pressable>
       </View>
 
       {/* Cartão de saldo */}
