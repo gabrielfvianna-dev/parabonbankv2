@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useFocusEffect, useRouter } from "expo-router";
 import {
   ScrollView,
@@ -21,23 +21,26 @@ export default function Dashboard() {
   const lastBackPress = useRef(0);
 
   // No dashboard, o primeiro toque avisa; o segundo encerra o aplicativo.
-  useEffect(() => {
-    const onBackPress = () => {
-      const now = Date.now();
-      if (now - lastBackPress.current < 2000) {
-        BackHandler.exitApp();
+  // O listener só fica ativo enquanto o Dashboard estiver em foco.
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        const now = Date.now();
+        if (now - lastBackPress.current < 2000) {
+          BackHandler.exitApp();
+          return true;
+        }
+        lastBackPress.current = now;
+        if (Platform.OS === "android") {
+          ToastAndroid.show("Clique novamente para sair do app", ToastAndroid.SHORT);
+        }
         return true;
-      }
-      lastBackPress.current = now;
-      if (Platform.OS === "android") {
-        ToastAndroid.show("Clique novamente para sair do app", ToastAndroid.SHORT);
-      }
-      return true;
-    };
+      };
 
-    const subscription = BackHandler.addEventListener("hardwareBackPress", onBackPress);
-    return () => subscription.remove();
-  }, []);
+      const subscription = BackHandler.addEventListener("hardwareBackPress", onBackPress);
+      return () => subscription.remove();
+    }, [])
+  );
 
   const [cliente, setCliente] = useState(null);
   const [conta, setConta] = useState(null);
