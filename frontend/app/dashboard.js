@@ -107,7 +107,8 @@ useFocusEffect(
   const shortcuts = [
     { id: "1", symbol: "⇄", title: "Pix" },
     { id: "2", symbol: "▤", title: "Extrato" },
-    { id: "3", symbol: "◎", title: "Face Payment" },
+    { id: "3", symbol: "◎", title: "Cobrar com Face Payment" },
+    { id: "4", symbol: "★", title: "Programa de pontos" },
   ];
 
   return (
@@ -181,10 +182,11 @@ useFocusEffect(
             accessibilityRole="button"
             accessibilityLabel={item.title}
             onPress={() => {
-  if (item.title === "Pix") {
-    router.push("/pix");
-  }
-}}
+              if (item.title === "Pix") router.push("/pix");
+              if (item.title === "Extrato") router.push("/extrato");
+              if (item.title === "Cobrar com Face Payment") router.push("/cobrar-face-payment");
+              if (item.title === "Programa de pontos") router.push("/pontos");
+            }}
             style={({ pressed }) => [
               styles.shortcut,
               pressed && styles.pressed,
