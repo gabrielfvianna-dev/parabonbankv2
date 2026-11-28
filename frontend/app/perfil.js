@@ -15,15 +15,15 @@ import theme from "../constants/theme";
 import { apiRequest, removeToken } from "../services/api";
 
 const formatCPF = (value = "") => {
-  const digits = String(value).replace(/\\D/g, "");
+  const digits = String(value).replace(/\D/g, "");
   if (digits.length !== 11) return value || "Não informado";
-  return digits.replace(/(\\d{3})(\\d{3})(\\d{3})(\\d{2})/, "$1.$2.$3-$4");
+  return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
 };
 
 const formatPhone = (value = "") => {
-  const digits = String(value).replace(/\\D/g, "");
-  if (digits.length === 11) return digits.replace(/(\\d{2})(\\d{5})(\\d{4})/, "($1) $2-$3");
-  if (digits.length === 10) return digits.replace(/(\\d{2})(\\d{4})(\\d{4})/, "($1) $2-$3");
+  const digits = String(value).replace(/\D/g, "");
+  if (digits.length === 11) return digits.replace(/(\d{2})(\d{5})(\d{4})/, "($1) $2-$3");
+  if (digits.length === 10) return digits.replace(/(\d{2})(\d{4})(\d{4})/, "($1) $2-$3");
   return value || "Não informado";
 };
 
