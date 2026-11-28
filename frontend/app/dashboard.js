@@ -26,13 +26,18 @@ export default function Dashboard() {
     useCallback(() => {
       const onBackPress = () => {
         const now = Date.now();
-        if (now - lastBackPress.current < 2000) {
+        if (now - lastBackPress.current < 2500) {
+          lastBackPress.current = 0;
           BackHandler.exitApp();
           return true;
         }
+
         lastBackPress.current = now;
         if (Platform.OS === "android") {
-          ToastAndroid.show("Clique novamente para sair do app", ToastAndroid.SHORT);
+          ToastAndroid.show(
+            "Clique novamente para sair do app",
+            ToastAndroid.LONG
+          );
         }
         return true;
       };
