@@ -1,0 +1,20 @@
+import { useCallback,useState } from "react";
+import { Alert,Pressable,ScrollView,StyleSheet,Text,View,ActivityIndicator } from "react-native";
+import { useFocusEffect,useRouter } from "expo-router";
+import theme from "../constants/theme";
+import { apiRequest } from "../services/api";
+
+const rewards=[{id:1,name:"1 mês de Netflix",points:2500,type:"VOUCHER"},{id:2,name:"Cashback de R$ 10,00",points:4000,type:"CASHBACK"},{id:3,name:"1 mês de Spotify Premium",points:2000,type:"VOUCHER"},{id:4,name:"Cupom de 80% no iFood",points:3000,type:"VOUCHER"}];
+const money=(v)=>Number(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+export default function Pontos(){
+ const router=useRouter();const [balance,setBalance]=useState(0);const [sales,setSales]=useState(0);const [loading,setLoading]=useState(true);
+ const load=useCallback(async()=>{try{setLoading(true);const d=await apiRequest("/api/pontos/me");setBalance(Number(d.saldoPontos||0));setSales(Number(d.vendasFacePayment||0));}catch{setBalance(0);setSales(0);}finally{setLoading(false);}},[]);
+ useFocusEffect(useCallback(()=>{load();},[load]));
+ const redeem=(r)=>Alert.alert("Resgatar recompensa",`Deseja trocar ${r.points} pontos por ${r.name}?`,[{text:"Cancelar",style:"cancel"},{text:"Confirmar",onPress:async()=>{try{await apiRequest("/api/pontos/resgatar",{method:"POST",body:JSON.stringify({benefitId:r.id})});if(r.type==="CASHBACK")Alert.alert("Cashback creditado","R$ 10,00 foram adicionados à sua conta.");else Alert.alert("Resgate realizado","Um voucher foi enviado para seu email com o link da recompensa");load();}catch(e){Alert.alert("Não foi possível resgatar",e.message||"Confira seu saldo de pontos.");}}}]);
+ return <ScrollView style={s.screen} contentContainerStyle={s.content}><Pressable onPress={()=>router.back()}><Text style={s.back}>‹ Voltar</Text></Pressable><Text style={s.brand}>PARABON BANK</Text><Text style={s.title}>Programa de pontos</Text>
+ <View style={s.points}><Text style={s.muted}>Seus pontos disponíveis</Text>{loading?<ActivityIndicator color={theme.colors.white}/>:<Text style={s.big}>{balance.toLocaleString("pt-BR")} pts</Text>}<Text style={s.muted}>A cada R$ 1,00 em vendas Face Payment, você ganha 10 pontos.</Text></View>
+ <View style={s.sales}><Text style={s.salesValue}>{sales}</Text><Text style={s.salesLabel}>vendas realizadas com Face Payment</Text></View>
+ <Text style={s.section}>Recompensas</Text>{rewards.map(r=><View key={r.id} style={s.reward}><View style={{flex:1}}><Text style={s.rewardName}>{r.name}</Text><Text style={s.hint}>{r.points.toLocaleString("pt-BR")} pontos</Text></View><Pressable onPress={()=>redeem(r)} style={s.button}><Text style={s.buttonText}>Resgatar</Text></Pressable></View>)}
+ <Text style={s.hint}>Os resgates dependem da validação do saldo e do processamento seguro pelo backend.</Text></ScrollView>;
+}
+const s=StyleSheet.create({screen:{flex:1,backgroundColor:theme.colors.cream},content:{padding:24,paddingBottom:40},back:{color:theme.colors.wine,fontSize:16,marginBottom:18},brand:{color:theme.colors.wine,fontSize:12,fontWeight:"700",letterSpacing:2},title:{fontSize:28,color:theme.colors.espresso,fontWeight:"700",marginTop:8,marginBottom:20},points:{backgroundColor:theme.colors.burgundy,padding:20,borderRadius:16},muted:{color:theme.colors.roseDust,fontSize:12},big:{color:theme.colors.white,fontSize:32,fontWeight:"700",marginVertical:8},sales:{backgroundColor:theme.colors.white,borderRadius:14,padding:18,marginTop:12,flexDirection:"row",alignItems:"center",gap:12},salesValue:{fontSize:28,fontWeight:"700",color:theme.colors.burgundy},salesLabel:{flex:1,color:theme.colors.espresso},section:{fontSize:20,fontWeight:"700",color:theme.colors.espresso,marginTop:24,marginBottom:12},reward:{backgroundColor:theme.colors.white,padding:15,borderRadius:12,marginBottom:10,flexDirection:"row",alignItems:"center"},rewardName:{fontWeight:"700",color:theme.colors.espresso},hint:{fontSize:11,color:"#766A65",marginTop:6,lineHeight:17},button:{backgroundColor:theme.colors.burgundy,paddingHorizontal:14,paddingVertical:10,borderRadius:9},buttonText:{color:theme.colors.white,fontWeight:"700"}});
