@@ -6,6 +6,7 @@ const { autenticar } = require("../middlewares/autenticacao");
 const {
   conferirSenha,
   gerarHashSenha,
+  gerarHashPin,
   gerarTokenSessao,
   hashToken,
 } = require("../seguranca/criptografia");
@@ -71,9 +72,9 @@ router.post("/cadastro", async (req, res) => {
     throw new ErroApi(409, "Verifique os dados informados.", duplicados);
   }
 
-  // A senha é guardada somente como hash bcrypt.
-  // O PIN é validado, mas NÃO é gravado: o banco não possui coluna para ele.
+  // A senha e o PIN são armazenados somente como hashes bcrypt.
   const senhaHash = await gerarHashSenha(body.password);
+  const pinHash = await gerarHashPin(body.pin);
 
   let resultado;
 
@@ -87,8 +88,8 @@ router.post("/cadastro", async (req, res) => {
       const clienteId = cliente.insertId;
 
       const [usuario] = await conexao.execute(
-        "INSERT INTO usuario_acesso (cliente_id, senha_hash) VALUES (?, ?)",
-        [clienteId, senhaHash],
+        "INSERT INTO usuario_acesso (cliente_id, senha_hash, pin_hash) VALUES (?, ?, ?)",
+        [clienteId, senhaHash, pinHash],
       );
 
       const contaId = await abrirConta(conexao);

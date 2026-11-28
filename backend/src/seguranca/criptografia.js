@@ -12,6 +12,9 @@ const gerarHashSenha = (senha) => {
   return bcrypt.hash(senha, config.bcryptCusto);
 };
 
+// Gera o hash do PIN de seis dígitos usando bcrypt.
+const gerarHashPin = (pin) => bcrypt.hash(pin, config.bcryptCusto);
+
 // Compara a senha digitada com o hash gravado no banco.
 // Hashes inválidos (como os de exemplo do script SQL) retornam false.
 const conferirSenha = async (senha, hash) => {
@@ -60,6 +63,7 @@ const gerarEndToEndId = () => {
 
 module.exports = {
   gerarHashSenha,
+  gerarHashPin,
   conferirSenha,
   gerarTokenSessao,
   hashToken,
