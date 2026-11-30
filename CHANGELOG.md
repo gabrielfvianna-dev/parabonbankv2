@@ -4,6 +4,19 @@ Todas as alterações relevantes do projeto são registradas neste arquivo.
 
 O formato segue o [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/), e o projeto adota o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/).
 
+## [2.0.1] - 2026-11-30
+
+### Removido
+
+- `auditoria-backend.txt` e `auditoria-projeto.txt`, cópias do código do backend 1.0.0 que não existe mais.
+- `backend/ARQUITETURA.md` e `backend/MELHORIAS NA ARQUITETURA.md`, substituídos por `docs/ARQUITETURA.md`, `docs/API.md` e `docs/SEGURANCA.md`.
+- `frontend/README.md`, texto padrão do Expo, substituído pelo `README.md` da raiz.
+- `database/.gitkeep`, desnecessário.
+
+### Alterado
+
+- `backend/FLUXO DE AUTENTICACAO.md` passa a ser `docs/FLUXO_DE_AUTENTICACAO.md`, com a etapa da autenticação em duas etapas.
+
 ## [2.0.0] - 2026-11-30
 
 ### Alterações incompatíveis
@@ -180,5 +193,6 @@ O formato segue o [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.
 - API Node.js com autenticação por e-mail ou CPF, sessões, contas, extrato e Pix.
 - Detecção automática do endereço da API no Expo.
 
+[2.0.1]: https://github.com/gabrielfvianna-dev/parabonbankv2/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/gabrielfvianna-dev/parabonbankv2/compare/ffd31fb...v2.0.0
 [1.0.0]: https://github.com/gabrielfvianna-dev/parabonbankv2/tree/ffd31fb

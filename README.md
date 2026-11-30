@@ -8,7 +8,7 @@ Aplicativo bancário digital desenvolvido como projeto integrador. Ele é compos
 
 | Item | Valor |
 |---|---|
-| Versão | 2.0.0 |
+| Versão | 2.0.1 |
 | Aplicativo | Expo SDK 54 (React Native), executado no Expo Go |
 | Backend | Python 3.11 (FastAPI) e Node.js 20 (Express 5) |
 | Banco de dados | MySQL 8 |
@@ -185,6 +185,7 @@ parabonbank/
 | [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | Serviços, portas, fluxo das requisições e responsabilidades |
 | [docs/API.md](docs/API.md) | Referência de todas as rotas públicas e internas |
 | [docs/BANCO_DE_DADOS.md](docs/BANCO_DE_DADOS.md) | Migrações 001 a 019 e como aplicá-las |
+| [docs/FLUXO_DE_AUTENTICACAO.md](docs/FLUXO_DE_AUTENTICACAO.md) | Etapas do login e bloqueio de ataques |
 | [docs/SEGURANCA.md](docs/SEGURANCA.md) | Criptografia, sessões, 2FA, biometria e LGPD |
 | [docs/CONTRIBUINDO.md](docs/CONTRIBUINDO.md) | Padrão de commits, branches e versionamento |
 | [CHANGELOG.md](CHANGELOG.md) | Histórico de alterações por versão |

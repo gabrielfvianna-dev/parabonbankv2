@@ -9,11 +9,12 @@
 | 3 | VALIDAÇÃO | Verifica formato e integridade dos dados | backend/autenticacao/app/validacoes.py |
 | 4 | BANCO DE DADOS | Consulta o usuário | backend/autenticacao/app/repositorio.py → tabelas cliente e usuario_acesso |
 | 5 | CRIPTOGRAFIA/HASH | Verifica a senha comparando com o hash armazenado | backend/autenticacao/app/cripto.py → backend/criptografia/app/servicos/senha.py |
+| 5.1 | AUTENTICAÇÃO EM DUAS ETAPAS | Se a conta tem 2FA ativa, devolve um desafio (`twoFactorRequired`, `challenge`) e só continua após o código do app autenticador ou um código de reserva em POST /api/auth/login/2fa | backend/autenticacao/app/seguranca_conta.py → backend/autenticacao/app/totp.py |
 | 6 | API | Gera os tokens de autenticação (JWT access + refresh) | backend/autenticacao/app/servicos.py → backend/criptografia/app/servicos/jwt.py |
 | 7 | BANCO DE DADOS | Armazena o refresh token (somente o hash do jti) | backend/autenticacao/app/repositorio.py → tabela sessao (coluna token_hash) |
 | 8 | FRONTEND | Recebe a resposta e mantém a sessão | frontend/app/login.js → frontend/services/api.js (expo-secure-store; renova sozinho com /api/auth/refresh) |
 
-O banco não foi alterado. Cada linha de `sessao` representa uma sessão; `token_hash` guarda o hash do refresh token atual e é trocado a cada renovação.
+Cada linha de `sessao` representa uma sessão; `token_hash` guarda o hash do refresh token atual e é trocado a cada renovação.
 
 Senhas antigas em bcrypt continuam funcionando. No primeiro login correto, o serviço de criptografia devolve o novo hash Argon2id e a autenticação grava na mesma coluna `senha_hash`.
 
@@ -24,7 +25,7 @@ Senhas antigas em bcrypt continuam funcionando. No primeiro login correto, o ser
 | 1. Brute Force | 20 logins/cadastros por IP a cada 15 min; conta bloqueada por 15 min após 5 senhas erradas | backend/gateway/app/limites.py; backend/autenticacao/app/servicos.py |
 | 2. SQL Injection | Consultas parametrizadas, SQL em um único arquivo, coluna de busca escolhida pelo servidor | backend/autenticacao/app/repositorio.py |
 | 3. API Spoofing | Autenticação e criptografia só aceitam 127.0.0.1 e chave interna (comparação em tempo constante); o gateway descarta cabeçalhos forjados (X-Cliente-Id, chaves) | backend/gateway/app/main.py; backend/autenticacao/app/main.py; backend/criptografia/app/seguranca/chave_interna.py |
-| 4. Broken Authentication | Argon2id; mensagem genérica; hash falso com o mesmo custo para usuário inexistente; JWT com algoritmo fixo (bloqueia `alg: none` e troca para HS256), `iss`, `aud`, `typ` e `exp` obrigatórios; logout invalida o token | backend/criptografia/app/servicos/senha.py; backend/autenticacao/app/servicos.py |
+| 4. Broken Authentication | Argon2id; 2FA TOTP opcional com antirrepetição e códigos de reserva; mensagem genérica; hash falso com o mesmo custo para usuário inexistente; JWT com algoritmo fixo (bloqueia `alg: none` e troca para HS256), `iss`, `aud`, `typ` e `exp` obrigatórios; logout invalida o token | backend/criptografia/app/servicos/senha.py; backend/autenticacao/app/servicos.py |
 | 5. BOLA / IDOR | A identidade enviada aos módulos vem da sessão conferida, nunca do app | backend/gateway/app/main.py |
 | 6. Token Hijacking | Access JWT de 15 min; refresh trocado a cada uso e reuso derruba a sessão; banco guarda só hashes; o token não passa do gateway para os módulos; revogação imediata no logout | backend/criptografia/app/servicos/jwt.py; backend/autenticacao/app/servicos.py; backend/gateway/app/main.py |
 | 7. Replay Attack | HTTPS impede a captura; refresh token de uso único; Pix exige confirmação de senha; cabeçalho Idempotency-Key repassado aos módulos | backend/autenticacao/app/servicos.py; POST /interno/senha/confirmar |

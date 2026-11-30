@@ -1,6 +1,6 @@
 """Regras de autenticação: cadastro, login, logout, sessão e confirmação de senha.
 
-Fluxo do login (etapas do FLUXO DE AUTENTICACAO.md):
+Fluxo do login (etapas do docs/FLUXO_DE_AUTENTICACAO.md):
   3 validação -> 4 banco consulta o usuário -> 5 criptografia verifica a senha
   -> 6 criptografia assina os JWT (access e refresh) -> 7 banco guarda o hash do refresh.
 

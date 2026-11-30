@@ -1,6 +1,6 @@
 {
   "name": "parabon-modulos",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "Parabon Bank: módulos de clientes, contas e Pix (127.0.0.1:3001, chamados só pelo gateway).",
   "main": "src/server.js",

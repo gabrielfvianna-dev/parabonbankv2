@@ -1,6 +1,6 @@
 {
   "name": "ProjetoParabonBank",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "Parabon Bank: sobe backend (criptografia, autenticação, gateway) e o app Expo juntos.",
   "scripts": {
