@@ -1,25 +1,16 @@
-const express = require("express");
+// Rotas de clientes (todas já passaram pelo gateway e têm req.usuario).
+//
+//   GET /api/clientes/me   dados do cliente logado e suas contas (tela inicial)
 
-const { pool } = require("../db");
-const { autenticar } = require("../middlewares/autenticacao");
-const { listarContas } = require("../servicos/contas");
-const { formatarCliente, formatarConta } = require("../utils/formatadores");
+"use strict";
 
-const router = express.Router();
+const { Router } = require("express");
+const clientes = require("../servicos/clientes");
 
-router.use(autenticar);
+const rotas = Router();
 
-// GET /api/clientes/me — dados do cliente logado e suas contas.
-router.get("/me", async (req, res) => {
-  const [[cliente]] = await pool.execute("SELECT * FROM cliente WHERE id = ?", [
-    req.auth.clienteId,
-  ]);
-  const contas = await listarContas(req.auth.clienteId);
-
-  res.json({
-    cliente: formatarCliente(cliente),
-    contas: contas.map(formatarConta),
-  });
+rotas.get("/me", async (req, res) => {
+  res.json(await clientes.eu(req.usuario.clienteId));
 });
 
-module.exports = router;
+module.exports = rotas;

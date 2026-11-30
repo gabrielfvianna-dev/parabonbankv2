@@ -14,16 +14,28 @@ import {
 import Button from "../components/Button";
 import Input from "../components/Input";
 import theme from "../constants/theme";
+import { formatCNPJ, normalizeCNPJ, validateCNPJ, validateOpeningDate } from "../utils/documentos";
 
 export default function Cadastro() {
   // Permite navegar entre as telas do aplicativo.
   const router = useRouter();
 
   const [loading, setLoading] = useState(false);
-  // Estados dos dados pessoais.
+
+  // Tipo de conta escolhido no topo do formulário:
+  // "PF" = conta pessoal (CPF) e "PJ" = conta empresarial (CNPJ).
+  const [personType, setPersonType] = useState("PF");
+  const isCompany = personType === "PJ";
+
+  // Estados dos dados pessoais (na conta empresarial, fullName é a razão social
+  // e birthDate é a data de abertura da empresa).
   const [fullName, setFullName] = useState("");
   const [cpf, setCpf] = useState("");
   const [birthDate, setBirthDate] = useState("");
+
+  // Só da conta empresarial: CNPJ e nome fantasia (opcional).
+  const [cnpj, setCnpj] = useState("");
+  const [tradeName, setTradeName] = useState("");
 
   // Estados dos dados de contato.
   const [email, setEmail] = useState("");
@@ -318,9 +330,46 @@ const formatPin = (value) => {
   return value.replace(/\D/g, "").slice(0, 6);
 };
 
+  // Razão social: aceita letras, números e os símbolos comuns em nome de empresa (& . , - /).
+  const formatCompanyName = (value) => {
+    return value
+      .replace(/[^A-Za-zÀ-ÖØ-öø-ÿ0-9&.,\-/\s]/g, "")
+      .replace(/\s+/g, " ")
+      .slice(0, 150);
+  };
+
+  // Valida a razão social: pelo menos 2 caracteres além dos espaços.
+  const validateCompanyName = (value) => value.trim().length >= 2;
+
+  // Troca entre conta pessoal e empresarial. Os erros antigos somem,
+  // porque os campos mudam de significado (ex.: data de nascimento x data de abertura).
+  const changePersonType = (type) => {
+    setPersonType(type);
+    setErrors({});
+  };
+
   const validateField = (field) => {
     // Cria uma cópia dos erros atuais.
     const newErrors = { ...errors };
+
+    // Conta empresarial: razão social, CNPJ e data de abertura têm regras próprias.
+    if (isCompany && ["fullName", "cnpj", "birthDate"].includes(field)) {
+      const companyRules = {
+        fullName: [validateCompanyName(fullName), "Informe a razão social da empresa."],
+        cnpj: [validateCNPJ(cnpj), "Informe um CNPJ válido."],
+        birthDate: [validateOpeningDate(birthDate), "Informe a data de abertura da empresa (DD-MM-AAAA)."],
+      };
+      const [isValid, message] = companyRules[field];
+
+      if (isValid) {
+        delete newErrors[field];
+      } else {
+        newErrors[field] = message;
+      }
+
+      setErrors(newErrors);
+      return;
+    }
 
     // Verifica especificamente o campo informado.
     switch (field) {
@@ -418,7 +467,16 @@ const formatPin = (value) => {
   const handleFieldChange = (field, value) => {
   switch (field) {
     case "fullName":
-      setFullName(formatName(value));
+      // Nome de pessoa só tem letras; razão social pode ter números e símbolos.
+      setFullName(isCompany ? formatCompanyName(value) : formatName(value));
+      break;
+
+    case "cnpj":
+      setCnpj(formatCNPJ(value));
+      break;
+
+    case "tradeName":
+      setTradeName(formatCompanyName(value));
       break;
 
     case "cpf":
@@ -463,6 +521,20 @@ const formatPin = (value) => {
     // Começamos com um objeto vazio para armazenar os erros.
     const newErrors = {};
 
+    if (isCompany) {
+      // Conta empresarial: razão social, CNPJ e data de abertura.
+      if (!validateCompanyName(fullName)) {
+        newErrors.fullName = "Informe a razão social da empresa.";
+      }
+
+      if (!validateCNPJ(cnpj)) {
+        newErrors.cnpj = "Informe um CNPJ válido.";
+      }
+
+      if (!validateOpeningDate(birthDate)) {
+        newErrors.birthDate = "Informe a data de abertura da empresa (DD-MM-AAAA).";
+      }
+    } else {
     // Validação do nome.
 const name = fullName.trim();
 
@@ -483,6 +555,7 @@ if (!isValidName) {
     if (!validateBirthDate(birthDate)) {
       newErrors.birthDate =
         "Informe uma data válida e tenha pelo menos 18 anos.";
+    }
     }
 
     // Validação do e-mail.
@@ -538,8 +611,12 @@ try {
   await apiRequest("/api/auth/cadastro", {
     method: "POST",
     body: JSON.stringify({
+      // Conta pessoal manda o CPF; conta empresarial manda o CNPJ e o nome fantasia.
+      personType,
       fullName: fullName.trim(),
-      cpf: cpf.replace(/\D/g, ""),
+      ...(isCompany
+        ? { cnpj: normalizeCNPJ(cnpj), tradeName: tradeName.trim() }
+        : { cpf: cpf.replace(/\D/g, "") }),
       birthDate,
       email: email.trim(),
       phone: phone.replace(/\D/g, ""),
@@ -589,8 +666,84 @@ try {
         </Text>
       </View>
 
-      {/* Dados pessoais */}
+      {/* Tipo de conta: pessoal (CPF) ou empresarial (CNPJ) */}
       <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Tipo de conta</Text>
+
+        <View style={styles.typeSelector}>
+          {[
+            { value: "PF", title: "Pessoal", detail: "Com CPF" },
+            { value: "PJ", title: "Empresarial", detail: "Com CNPJ" },
+          ].map((option) => {
+            const selected = personType === option.value;
+
+            return (
+              <Pressable
+                key={option.value}
+                onPress={() => changePersonType(option.value)}
+                style={[styles.typeOption, selected && styles.typeOptionSelected]}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+              >
+                <Text style={[styles.typeTitle, selected && styles.typeTextSelected]}>
+                  {option.title}
+                </Text>
+                <Text style={[styles.typeDetail, selected && styles.typeTextSelected]}>
+                  {option.detail}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {isCompany ? (
+        // Dados da empresa. A "key" própria faz o app criar campos novos ao trocar
+        // de tipo de conta (sem reaproveitar o campo de outro tipo, como aconteceu na senha).
+        <View key="dados-empresa" style={styles.section}>
+          <Text style={styles.sectionTitle}>Dados da empresa</Text>
+
+          <Input
+            label="Razão social"
+            value={fullName}
+            onChangeText={(value) => handleFieldChange("fullName", value)}
+            onBlur={() => validateField("fullName")}
+            placeholder="Nome registrado da empresa"
+            autoCapitalize="words"
+            error={errors.fullName}
+          />
+
+          <Input
+            label="Nome fantasia (opcional)"
+            value={tradeName}
+            onChangeText={(value) => handleFieldChange("tradeName", value)}
+            placeholder="Como a empresa é conhecida"
+            autoCapitalize="words"
+          />
+
+          <Input
+            label="CNPJ"
+            value={cnpj}
+            onChangeText={(value) => handleFieldChange("cnpj", value)}
+            onBlur={() => validateField("cnpj")}
+            placeholder="00.000.000/0000-00"
+            autoCapitalize="characters"
+            error={errors.cnpj}
+          />
+
+          <Input
+            label="Data de abertura da empresa"
+            value={birthDate}
+            onChangeText={(value) => handleFieldChange("birthDate", value)}
+            onBlur={() => validateField("birthDate")}
+            placeholder="DD-MM-AAAA"
+            keyboardType="numeric"
+            error={errors.birthDate}
+          />
+        </View>
+      ) : (
+      /* Dados pessoais */
+      <View key="dados-pessoais" style={styles.section}>
         <Text style={styles.sectionTitle}>Dados pessoais</Text>
 
         <Input
@@ -627,6 +780,7 @@ try {
           onBlur={() => validateField("birthDate")}
         />
       </View>
+      )}
 
       {/* Dados de contato */}
       <View style={styles.section}>
@@ -834,6 +988,48 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.large,
     fontWeight: theme.fontWeight.bold,
     marginBottom: theme.spacing.md,
+  },
+
+  // Os dois cartões de tipo de conta, lado a lado.
+  typeSelector: {
+    flexDirection: "row",
+    gap: theme.spacing.sm,
+  },
+
+  // Cartão de um tipo de conta (não escolhido).
+  typeOption: {
+    flex: 1,
+    borderWidth: theme.borderWidth.thin,
+    borderColor: theme.colors.roseDust,
+    borderRadius: theme.radius.medium,
+    backgroundColor: theme.colors.white,
+    paddingVertical: theme.spacing.md,
+    alignItems: "center",
+  },
+
+  // Cartão escolhido: fundo vinho, como o botão principal.
+  typeOptionSelected: {
+    backgroundColor: theme.colors.burgundy,
+    borderColor: theme.colors.burgundy,
+  },
+
+  // Nome do tipo de conta.
+  typeTitle: {
+    color: theme.colors.espresso,
+    fontSize: theme.fontSize.medium,
+    fontWeight: theme.fontWeight.bold,
+  },
+
+  // Linha de apoio: "Com CPF" / "Com CNPJ".
+  typeDetail: {
+    color: theme.colors.espresso,
+    fontSize: theme.fontSize.small,
+    marginTop: theme.spacing.xs,
+  },
+
+  // Texto em branco dentro do cartão escolhido.
+  typeTextSelected: {
+    color: theme.colors.white,
   },
 
   termsContainer: {

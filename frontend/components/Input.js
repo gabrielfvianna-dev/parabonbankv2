@@ -1,4 +1,6 @@
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import theme from "../constants/theme";
 
@@ -13,9 +15,15 @@ const Input = ({
   keyboardType = 'default',
   autoCapitalize = 'none',
   error = '',
+  maxLength,
 }) => {
   // Verifica se existe alguma mensagem de erro para o campo.
   const hasError = Boolean(error);
+
+  // Campos de senha começam escondidos. O olhinho deixa a pessoa conferir
+  // o que digitou antes de enviar, e esconder de novo com outro toque.
+  const [showText, setShowText] = useState(false);
+  const hideText = secureTextEntry && !showText;
 
   return (
     <View style={styles.container}>
@@ -23,17 +31,45 @@ const Input = ({
       <Text style={styles.label}>{label}</Text>
 
       {/* Campo onde o usuário digita a informação */}
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        onBlur={onBlur}
-        onEndEditing={onEndEditing}
-        placeholder={placeholder}
-        secureTextEntry={secureTextEntry}
-        keyboardType={keyboardType}
-        autoCapitalize={autoCapitalize}
-        style={[styles.input, hasError && styles.inputError]}
-      />
+      <View>
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          onBlur={onBlur}
+          onEndEditing={onEndEditing}
+          placeholder={placeholder}
+          secureTextEntry={hideText}
+          keyboardType={keyboardType}
+          // Em senha, o teclado nunca deve colocar maiúscula nem corrigir palavras sozinho:
+          // a senha precisa ficar exatamente como a pessoa digitou.
+          autoCapitalize={secureTextEntry ? "none" : autoCapitalize}
+          autoCorrect={secureTextEntry ? false : undefined}
+          autoComplete={secureTextEntry ? "password" : undefined}
+          maxLength={maxLength}
+          style={[
+            styles.input,
+            secureTextEntry && styles.inputWithIcon,
+            hasError && styles.inputError,
+          ]}
+        />
+
+        {/* Olhinho: só aparece nos campos de senha */}
+        {secureTextEntry && (
+          <Pressable
+            onPress={() => setShowText(!showText)}
+            style={styles.eyeButton}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={showText ? "Esconder senha" : "Mostrar senha"}
+          >
+            <Ionicons
+              name={showText ? "eye-off-outline" : "eye-outline"}
+              size={22}
+              color={theme.colors.espresso}
+            />
+          </Pressable>
+        )}
+      </View>
 
       {/* Mensagem de erro exibida abaixo do campo */}
       {hasError && <Text style={styles.errorText}>{error}</Text>}
@@ -67,6 +103,22 @@ const styles = StyleSheet.create({
     color: theme.colors.espresso,
     fontSize: theme.fontSize.medium,
     paddingHorizontal: theme.spacing.md,
+  },
+
+  // Deixa espaço à direita para o texto não passar por baixo do olhinho.
+  inputWithIcon: {
+    paddingRight: 48,
+  },
+
+  // Posição do olhinho: dentro do campo, encostado à direita e centralizado na altura.
+  eyeButton: {
+    position: "absolute",
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: 48,
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   // Aparência do campo quando existe um erro.

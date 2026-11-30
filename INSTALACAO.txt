@@ -1,0 +1,182 @@
+PARABON BANK - INSTALACAO PASSO A PASSO (WINDOWS)
+Rode cada comando no PowerShell, um de cada vez.
+
+
+=== 1. INSTALAR OS PROGRAMAS (uma vez so) ===
+
+Baixar e instalar:
+- Git ............ https://git-scm.com/download/win
+- Node.js 20 LTS . https://nodejs.org
+- Python 3.11 .... https://www.python.org/downloads/  (marcar "Add Python to PATH")
+- MySQL 8 ........ https://dev.mysql.com/downloads/installer/
+- Expo Go ........ na loja do celular
+
+Conferir:
+git --version
+node --version
+python --version
+
+
+=== 2. BAIXAR O PROJETO ===
+
+cd C:\
+mkdir projetos
+cd C:\projetos
+git clone https://github.com/gabrielfvianna-dev/parabonbankv2.git parabonbank
+cd C:\projetos\parabonbank
+
+
+=== 3. DEPENDENCIAS DO NODE ===
+
+cd C:\projetos\parabonbank
+npm install
+cd C:\projetos\parabonbank\backend
+npm install
+cd C:\projetos\parabonbank\frontend
+npm install
+
+
+=== 4. DEPENDENCIAS DO PYTHON (4 servicos) ===
+
+cd C:\projetos\parabonbank\backend\criptografia
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt -r requirements-dev.txt
+
+cd C:\projetos\parabonbank\backend\autenticacao
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt -r requirements-dev.txt
+
+cd C:\projetos\parabonbank\backend\gateway
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt -r requirements-dev.txt
+
+cd C:\projetos\parabonbank\backend\biometria
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+
+
+=== 5. CRIAR OS ARQUIVOS .env ===
+
+cd C:\projetos\parabonbank
+copy backend\.env.example backend\.env
+copy backend\criptografia\.env.example backend\criptografia\.env
+copy backend\autenticacao\.env.example backend\autenticacao\.env
+copy backend\gateway\.env.example backend\gateway\.env
+New-Item backend\biometria\.env
+
+Gerar 4 chaves (rode 4 vezes e anote cada resultado):
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+
+Chave 1 = CRIPTO_CHAVE_INTERNA
+Chave 2 = AUTH_CHAVE_INTERNA
+Chave 3 = API_CHAVE_GATEWAY
+Chave 4 = BIO_CHAVE_INTERNA
+
+Abrir cada .env no bloco de notas e colar a MESMA chave em todos os lugares onde ela aparece:
+
+backend\criptografia\.env
+  CRIPTO_CHAVE_INTERNA=chave 1
+
+backend\autenticacao\.env
+  AUTH_CHAVE_INTERNA=chave 2
+  CRIPTO_CHAVE_INTERNA=chave 1
+
+backend\gateway\.env
+  AUTH_CHAVE_INTERNA=chave 2
+  API_CHAVE_GATEWAY=chave 3
+  GATEWAY_PERMITIR_HTTP=true
+
+backend\.env
+  CRIPTO_CHAVE_INTERNA=chave 1
+  AUTH_CHAVE_INTERNA=chave 2
+  API_CHAVE_GATEWAY=chave 3
+  PERMITIR_DEPOSITO_TESTE=true
+  BIO_URL=http://127.0.0.1:8003
+  BIO_CHAVE_INTERNA=chave 4
+
+backend\biometria\.env  (escrever estas 3 linhas)
+  BIO_CHAVE_INTERNA=chave 4
+  CRIPTO_URL=http://127.0.0.1:8001
+  CRIPTO_CHAVE_INTERNA=chave 1
+
+NUNCA mandar arquivo .env para o GitHub.
+
+
+=== 6. GERAR AS CHAVES DA CRIPTOGRAFIA ===
+
+cd C:\projetos\parabonbank\backend\criptografia
+.venv\Scripts\python -m app.gerar_chave_jwt
+.venv\Scripts\python -m app.gerar_chaves_dados
+
+
+=== 7. BANCO DE DADOS ===
+
+7.1 Criar o banco "sistema_bancario" no MySQL com o script original do grupo.
+
+7.2 Aplicar as migracoes, NESTA ORDEM (cada uma pede a senha do root do MySQL):
+
+cd C:\projetos\parabonbank
+powershell -ExecutionPolicy Bypass -File database\aplicar_seguranca.ps1
+powershell -ExecutionPolicy Bypass -File database\aplicar_cnpj.ps1
+powershell -ExecutionPolicy Bypass -File database\aplicar_005.ps1
+powershell -ExecutionPolicy Bypass -File database\aplicar_006.ps1
+powershell -ExecutionPolicy Bypass -File database\aplicar_007.ps1
+powershell -ExecutionPolicy Bypass -File database\aplicar_008.ps1
+powershell -ExecutionPolicy Bypass -File database\aplicar_009.ps1
+powershell -ExecutionPolicy Bypass -File database\aplicar_011.ps1
+powershell -ExecutionPolicy Bypass -File database\aplicar_012.ps1
+powershell -ExecutionPolicy Bypass -File database\aplicar_013.ps1
+powershell -ExecutionPolicy Bypass -File database\aplicar_014.ps1
+powershell -ExecutionPolicy Bypass -File database\aplicar_015.ps1
+powershell -ExecutionPolicy Bypass -File database\aplicar_016.ps1
+powershell -ExecutionPolicy Bypass -File database\aplicar_017.ps1
+powershell -ExecutionPolicy Bypass -File database\aplicar_018.ps1
+powershell -ExecutionPolicy Bypass -File database\aplicar_019.ps1
+
+(a 010 NAO roda: foi substituida pela 011)
+O aplicar_seguranca.ps1 ja grava a senha do banco nos .env sozinho.
+
+=== 8. RODAR ===
+
+cd C:\projetos\parabonbank
+npm start
+
+Abrir o Expo Go no celular e ler o QR code.
+O celular e o computador precisam estar no MESMO Wi-Fi.
+
+Criar usuarios de teste (opcional, com o npm start rodando, em OUTRA janela do PowerShell).
+As senhas ficam em database\usuarios_teste.txt:
+
+cd C:\projetos\parabonbank
+backend\autenticacao\.venv\Scripts\python database\criar_usuarios_teste.py
+
+
+=== 9. RODAR OS TESTES (opcional) ===
+
+cd C:\projetos\parabonbank\backend
+npm test
+
+cd C:\projetos\parabonbank\backend\criptografia
+.venv\Scripts\python -m pytest testes
+
+cd C:\projetos\parabonbank\backend\autenticacao
+.venv\Scripts\python -m pytest testes
+
+cd C:\projetos\parabonbank\backend\gateway
+.venv\Scripts\python -m pytest testes
+
+cd C:\projetos\parabonbank\backend\biometria
+$env:PYTHONPATH="."; .venv\Scripts\python -m unittest testes/test_rosto.py
+
+
+=== 10. ATUALIZAR DEPOIS (quando alguem mandar coisa nova) ===
+
+cd C:\projetos\parabonbank
+git pull
+npm install
+cd backend
+npm install
+cd ..\frontend
+npm install
+
+Se vier migracao nova em database\, rodar o aplicar_NNN.ps1 dela.

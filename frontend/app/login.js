@@ -1,12 +1,13 @@
 
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { apiRequest, saveToken } from "../services/api";
 
 import Button from "../components/Button";
 import Input from "../components/Input";
 import theme from "../constants/theme";
+import { validateCNPJ } from "../utils/documentos";
 
 // Mantém somente os números do identificador.
 const onlyNumbers = (value) => value.replace(/\D/g, "");
@@ -51,22 +52,61 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Segundo passo (conta com autenticação em duas etapas): o servidor devolve um "desafio"
+  // que vale poucos minutos; junto com o código do app autenticador ele libera a sessão.
+  const [challenge, setChallenge] = useState(null);
+  const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState("");
+
+  // Envia o código de 6 números (ou um código de reserva XXXXX-XXXXX).
+  const handleCode = async () => {
+    if (!code.trim()) {
+      setCodeError("Digite o código do app autenticador.");
+      return;
+    }
+    try {
+      setLoading(true);
+      setCodeError("");
+      const result = await apiRequest("/api/auth/login/2fa", {
+        method: "POST",
+        body: JSON.stringify({ challenge, code: code.trim() }),
+      });
+      await saveToken(result.token);
+      setChallenge(null);
+      setCode("");
+      setPassword("");
+      router.replace("/dashboard");
+    } catch (error) {
+      setCodeError(error.errors?.code || error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Voltar para senha: o desafio é descartado (o servidor deixa ele vencer sozinho).
+  const cancelCode = () => {
+    setChallenge(null);
+    setCode("");
+    setCodeError("");
+  };
+
   // Valida os campos antes de continuar.
 const handleLogin = async () => {
   const value = identifier.trim();
 
   if (!value) {
-    Alert.alert("Atenção", "Informe seu e-mail ou CPF.");
+    Alert.alert("Atenção", "Informe seu e-mail, CPF ou CNPJ.");
     return;
   }
 
+  // Conta pessoal entra com e-mail ou CPF; conta empresarial, com e-mail ou CNPJ.
   const isValidIdentifier =
-    validateEmail(value) || validateCPF(value);
+    validateEmail(value) || validateCPF(value) || validateCNPJ(value);
 
   if (!isValidIdentifier) {
     Alert.alert(
       "Atenção",
-      "Informe um e-mail válido ou um CPF válido."
+      "Informe um e-mail, CPF ou CNPJ válido."
     );
     return;
   }
@@ -86,6 +126,14 @@ const handleLogin = async () => {
         password,
       }),
     });
+
+    // Senha certa, mas a conta tem duas etapas: agora pede o código.
+    if (result.twoFactorRequired) {
+      setChallenge(result.challenge);
+      setCode("");
+      setCodeError("");
+      return;
+    }
 
     await saveToken(result.token);
 
@@ -120,13 +168,37 @@ const handleLogin = async () => {
         </Text>
       </View>
 
+      {/* Segundo passo: código do app autenticador */}
+      {challenge ? (
+        <View style={styles.formContainer}>
+          <Text style={styles.codeInfo}>
+            Sua conta tem autenticação em duas etapas. Abra o app autenticador e digite o código de 6 números do Parabon Bank.
+            Sem o celular? Use um dos seus códigos de reserva.
+          </Text>
+          <Input
+            label="Código"
+            value={code}
+            onChangeText={setCode}
+            placeholder="000000"
+            keyboardType={/[A-Za-z-]/.test(code) ? "default" : "number-pad"}
+            autoCapitalize="characters"
+            maxLength={11}
+            error={codeError}
+          />
+          <Button title="Confirmar" onPress={handleCode} loading={loading} disabled={loading} />
+          <Pressable onPress={cancelCode} style={styles.backToPassword} hitSlop={8}>
+            <Text style={styles.forgotText}>Voltar para a senha</Text>
+          </Pressable>
+        </View>
+      ) : (
+      <>
       {/* Formulário de login */}
       <View style={styles.formContainer}>
         <Input
-          label="E-mail ou CPF"
+          label="E-mail, CPF ou CNPJ"
           value={identifier}
           onChangeText={setIdentifier}
-          placeholder="Digite seu e-mail ou CPF"
+          placeholder="Digite seu e-mail, CPF ou CNPJ"
         />
 
         <Input
@@ -136,6 +208,15 @@ const handleLogin = async () => {
           placeholder="Digite sua senha"
           secureTextEntry
         />
+
+        {/* Atalho para quem não lembra a senha: abre a tela de recuperação */}
+        <Pressable
+          onPress={() => router.push("/esqueci-senha")}
+          style={styles.forgotButton}
+          hitSlop={8}
+        >
+          <Text style={styles.forgotText}>Esqueci minha senha</Text>
+        </Pressable>
 
         <Button
   title="Entrar"
@@ -157,6 +238,8 @@ const handleLogin = async () => {
           onPress={() => router.push("/cadastro")}
         />
       </View>
+      </>
+      )}
     </ScrollView>
   );
 }
@@ -216,6 +299,35 @@ const styles = StyleSheet.create({
   // Área dos campos e botão.
   formContainer: {
     width: "100%",
+  },
+
+  // "Esqueci minha senha": discreto, alinhado à direita, logo abaixo do campo de senha.
+  forgotButton: {
+    alignSelf: "flex-end",
+    marginTop: -theme.spacing.sm,
+    marginBottom: theme.spacing.md,
+  },
+
+  // Texto do link, na cor da marca e sublinhado para parecer clicável.
+  forgotText: {
+    color: theme.colors.burgundy,
+    fontSize: theme.fontSize.small,
+    fontWeight: theme.fontWeight.medium,
+    textDecorationLine: "underline",
+  },
+
+  // Explicação do segundo passo (código do app autenticador).
+  codeInfo: {
+    color: theme.colors.espresso,
+    fontSize: theme.fontSize.small,
+    lineHeight: 20,
+    marginBottom: theme.spacing.md,
+  },
+
+  // "Voltar para a senha", centralizado abaixo do botão.
+  backToPassword: {
+    alignSelf: "center",
+    marginTop: theme.spacing.md,
   },
 
   // Área inferior relacionada ao cadastro.

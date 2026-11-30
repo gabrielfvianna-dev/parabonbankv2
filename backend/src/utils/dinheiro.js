@@ -1,44 +1,39 @@
-// Os cálculos de dinheiro são feitos em CENTAVOS (números inteiros)
-// para evitar erros de arredondamento (ex.: 0.1 + 0.2 = 0.30000000000000004).
+// Dinheiro sempre em centavos inteiros dentro do código.
+//
+// Número quebrado (0.1 + 0.2 = 0.30000000000000004) não serve para saldo.
+// Por isso: o que vem do banco ("123.45") e do app (123.45) vira 12345 centavos,
+// a conta é feita com inteiros, e só na saída volta para reais.
 
-// Converte o DECIMAL do MySQL ("2500.00" ou "-10.5") para centavos.
-const paraCentavos = (decimal) => {
-  const [inteiro, fracao = ""] = String(decimal).replace("-", "").split(".");
-  const centavos = Number(inteiro) * 100 + Number(fracao.padEnd(2, "0").slice(0, 2));
-  return String(decimal).startsWith("-") ? -centavos : centavos;
-};
+"use strict";
 
-// Converte centavos para o texto aceito pelo MySQL ("2500.00").
-const paraDecimal = (centavos) => {
+// "123.45" (DECIMAL do MySQL) -> 12345. Aceita negativo ("-10.50").
+function textoParaCentavos(texto) {
+  const valor = String(texto ?? "0").trim();
+  const partes = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(valor);
+  if (!partes) throw new Error(`Valor em formato inesperado: ${valor}`);
+  const [, sinal, reais, centavos = "0"] = partes;
+  const total = Number(reais) * 100 + Number(centavos.padEnd(2, "0"));
+  return sinal ? -total : total;
+}
+
+// Valor digitado no app (número ou texto, com ponto ou vírgula) -> centavos.
+// Devolve null se não for um valor válido com no máximo 2 casas decimais.
+function valorDoAppParaCentavos(valor) {
+  if (typeof valor !== "number" && typeof valor !== "string") return null;
+  const texto = String(valor).trim().replace(",", ".");
+  if (!/^\d{1,13}(\.\d{1,2})?$/.test(texto)) return null;
+  const [reais, centavos = "0"] = texto.split(".");
+  return Number(reais) * 100 + Number(centavos.padEnd(2, "0"));
+}
+
+// 12345 -> "123.45" (para gravar no MySQL).
+function centavosParaTexto(centavos) {
   const sinal = centavos < 0 ? "-" : "";
   const absoluto = Math.abs(centavos);
   return `${sinal}${Math.floor(absoluto / 100)}.${String(absoluto % 100).padStart(2, "0")}`;
-};
+}
 
-// Converte centavos para número com 2 casas, usado nas respostas JSON.
-const paraNumero = (centavos) => centavos / 100;
+// 12345 -> 123.45 (para o app, que formata em R$).
+const centavosParaReais = (centavos) => Number(centavosParaTexto(centavos));
 
-// Lê um valor enviado pelo app (10, 10.5, "10,50" ou "10.50").
-// Retorna os centavos ou null se o valor for inválido.
-const lerValor = (valor) => {
-  let textoValor;
-
-  if (typeof valor === "number" && Number.isFinite(valor)) {
-    textoValor = valor.toFixed(2);
-    if (Math.abs(Number(textoValor) - valor) > 1e-9) {
-      return null; // mais de 2 casas decimais
-    }
-  } else if (typeof valor === "string") {
-    textoValor = valor.trim().replace(",", ".");
-  } else {
-    return null;
-  }
-
-  if (!/^\d{1,13}(\.\d{1,2})?$/.test(textoValor)) {
-    return null;
-  }
-
-  return paraCentavos(textoValor);
-};
-
-module.exports = { paraCentavos, paraDecimal, paraNumero, lerValor };
+module.exports = { textoParaCentavos, valorDoAppParaCentavos, centavosParaTexto, centavosParaReais };

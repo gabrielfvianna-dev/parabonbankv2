@@ -14,12 +14,17 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 
+import Icon from "../components/Icon";
+import FaceButton from "../components/FaceButton";
 import theme from "../constants/theme";
 import Button from "../components/Button";
+import TapToPay from "../components/TapToPay";
 import { apiRequest } from "../services/api";
 
+// "CPF ou CNPJ": o banco usa o documento da conta. Pessoal ganha a chave CPF;
+// empresarial ganha a chave CNPJ (a tela não precisa saber o tipo de conta).
 const TIPOS_CHAVE = [
-  { value: "CPF", label: "CPF" },
+  { value: "CPF", label: "CPF ou CNPJ" },
   { value: "EMAIL", label: "E-mail" },
   { value: "TELEFONE", label: "Telefone" },
   { value: "ALEATORIA", label: "Aleatória" },
@@ -44,6 +49,9 @@ export default function Pix() {
   const [destinatario, setDestinatario] = useState(null);
   const [consultando, setConsultando] = useState(false);
   const [enviando, setEnviando] = useState(false);
+
+  // Pix por aproximação: abre a animação de encostar o celular na maquininha.
+  const [aproximando, setAproximando] = useState(false);
 
   async function carregarChaves() {
     try {
@@ -190,7 +198,9 @@ export default function Pix() {
     carregarChaves();
   }, []);
 
+  // Nome do tipo na lista de chaves (chaves CPF e CNPJ aparecem com o nome exato).
   function nomeTipo(tipo) {
+    if (tipo === "CPF" || tipo === "CNPJ") return tipo;
     return TIPOS_CHAVE.find((item) => item.value === tipo)?.label || tipo;
   }
 
@@ -207,6 +217,35 @@ export default function Pix() {
       <Text style={styles.subtitle}>
         Gerencie suas chaves Pix e suas transferências.
       </Text>
+
+      {/* Pix por aproximação (igual cartão): encosta o celular na maquininha.
+          Por enquanto é só a animação. Quando ligar de verdade, o pagamento vai passar pelo mesmo
+          caminho do Pix comum no servidor (senha, limite por IP, criptografia e auditoria). */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Pix por aproximação"
+        onPress={() => setAproximando(true)}
+        style={({ pressed }) => [styles.tapRow, pressed && { opacity: 0.7 }]}
+      >
+        <View style={styles.tapIcon}>
+          <Icon name="contactless" size={24} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.tapTitle}>Aproximar Pix</Text>
+          <Text style={styles.tapText}>Pague encostando o celular na maquininha, sem digitar chave.</Text>
+        </View>
+        <Text style={styles.tapArrow}>›</Text>
+      </Pressable>
+
+      <TapToPay
+        visible={aproximando}
+        onClose={() => setAproximando(false)}
+        badgeTop="PIX"
+        badgeBottom="Parabon Bank"
+        waitingTitle="Aproxime para pagar com Pix"
+        doneTitle="Pix pronto para pagar"
+        doneText="Confirme o valor na maquininha para concluir."
+      />
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Minhas chaves</Text>
@@ -333,6 +372,8 @@ export default function Pix() {
               onChangeText={setSenhaPix}
               secureTextEntry
             />
+            {/* Rosto no lugar da senha (para quem cadastrou) */}
+            <FaceButton action="PIX" onToken={setSenhaPix} />
 
             <Button
               title="Confirmar e enviar Pix"
@@ -416,6 +457,49 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginTop: 6,
     marginBottom: theme.spacing.lg,
+  },
+
+  // Linha "Aproximar Pix"
+  tapRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: theme.colors.burgundy,
+    borderRadius: theme.radius.large,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.lg,
+    gap: theme.spacing.md,
+  },
+
+  tapIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: theme.colors.cream,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  tapIconText: {
+    color: theme.colors.burgundy,
+    fontWeight: "700",
+    fontSize: 15,
+  },
+
+  tapTitle: {
+    color: theme.colors.cream,
+    fontSize: 16,
+    fontWeight: "700",
+  },
+
+  tapText: {
+    color: theme.colors.roseDust,
+    fontSize: 12,
+    marginTop: 2,
+  },
+
+  tapArrow: {
+    color: theme.colors.cream,
+    fontSize: 26,
   },
 
   section: {

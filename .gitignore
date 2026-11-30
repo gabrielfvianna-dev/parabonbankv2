@@ -22,3 +22,22 @@ pnpm-debug.log*
 # Sistema operacional
 .DS_Store
 Thumbs.db
+
+# Backups do banco (contêm dados pessoais)
+database/backups/
+
+# Logs dos serviços (iniciar.ps1)
+logs/
+
+# Senhas dos usuarios de teste (database/criar_usuarios_teste.py)
+database/usuarios_teste.txt
+
+# Ambientes Python (cada serviço cria o seu com pip install -r requirements.txt)
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Editor
+.vscode/

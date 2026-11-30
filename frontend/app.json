@@ -2,7 +2,7 @@
   "expo": {
     "name": "ProjetoParabonBank",
     "slug": "ProjetoParabonBank",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "projetoparabonbank",
@@ -39,7 +39,15 @@
           }
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "O Parabon Bank usa a câmera da frente para reconhecer o seu rosto (no lugar da senha). As fotos não ficam no celular.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

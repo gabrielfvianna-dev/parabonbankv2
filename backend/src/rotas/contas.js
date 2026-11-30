@@ -1,47 +1,45 @@
-const express = require("express");
+// Rotas de contas. Toda conta pedida é conferida: só responde se for do cliente logado.
+//
+//   GET /api/contas                    contas do cliente
+//   GET /api/contas/:id                uma conta (saldo, agência, número)
+//   GET /api/contas/:id/extrato        movimentações (?limit=1..100 &page=1..)
 
-const { pool } = require("../db");
-const { autenticar } = require("../middlewares/autenticacao");
-const {
-  buscarContaDoCliente,
-  listarContas,
-} = require("../servicos/contas");
-const { formatarConta, formatarTransacao } = require("../utils/formatadores");
+"use strict";
 
-const router = express.Router();
+const { Router } = require("express");
+const contas = require("../servicos/contas");
+const formatar = require("../utils/formatadores");
+const { ErroApi } = require("../utils/erros");
 
-router.use(autenticar);
+const rotas = Router();
 
-// GET /api/contas — todas as contas do cliente logado.
-router.get("/", async (req, res) => {
-  const contas = await listarContas(req.auth.clienteId);
-  res.json({ contas: contas.map(formatarConta) });
+// Id da URL: só número inteiro positivo. Qualquer outra coisa vira 404 (nunca chega ao SQL).
+function idDaConta(req) {
+  const texto = req.params.id;
+  if (!/^\d{1,18}$/.test(texto) || Number(texto) <= 0) throw new ErroApi(404, "Conta não encontrada.");
+  return Number(texto);
+}
+
+// Número da query com limites: fora do intervalo usa o mais próximo permitido.
+function numeroEntre(valor, minimo, maximo, padrao) {
+  const numero = Number.parseInt(valor, 10);
+  if (!Number.isFinite(numero)) return padrao;
+  return Math.min(Math.max(numero, minimo), maximo);
+}
+
+rotas.get("/", async (req, res) => {
+  res.json({ contas: await contas.contasDoCliente(req.usuario.clienteId) });
 });
 
-// GET /api/contas/:id — uma conta (saldo atualizado).
-router.get("/:id", async (req, res) => {
-  const conta = await buscarContaDoCliente(req.params.id, req.auth.clienteId);
-  res.json({ conta: formatarConta(conta) });
+rotas.get("/:id", async (req, res) => {
+  const linha = await contas.contaDoCliente(idDaConta(req), req.usuario.clienteId);
+  res.json({ conta: formatar.conta(linha) });
 });
 
-// GET /api/contas/:id/extrato?limit=50 — últimas transações da conta.
-router.get("/:id/extrato", async (req, res) => {
-  const conta = await buscarContaDoCliente(req.params.id, req.auth.clienteId);
-  const limite = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
-
-  // LIMIT não aceita parâmetro "?" no execute; o valor já foi validado acima.
-  const [transacoes] = await pool.execute(
-    `SELECT * FROM transacao
-      WHERE conta_id = ?
-      ORDER BY data_hora DESC, id DESC
-      LIMIT ${limite}`,
-    [conta.id],
-  );
-
-  res.json({
-    conta: formatarConta(conta),
-    transacoes: transacoes.map(formatarTransacao),
-  });
+rotas.get("/:id/extrato", async (req, res) => {
+  const limite = numeroEntre(req.query.limit, 1, 100, 50);
+  const pagina = numeroEntre(req.query.page, 1, 10000, 1);
+  res.json(await contas.extrato(idDaConta(req), req.usuario.clienteId, { limite, pagina }));
 });
 
-module.exports = router;
+module.exports = rotas;

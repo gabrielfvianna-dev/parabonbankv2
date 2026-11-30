@@ -1,43 +1,26 @@
-const { pool } = require("../db");
+// Registro de auditoria: quem fez o quê, quando, de qual IP e se deu certo.
+// A aplicação só insere: o usuário parabon_api não pode alterar nem apagar o histórico.
 
-// Grava um registro na tabela auditoria.
-// "executor" pode ser o pool ou uma conexão dentro de uma transação.
-// Falhas na auditoria não derrubam a requisição: apenas são exibidas no log.
-const registrarAuditoria = async (
-  {
-    clienteId = null,
-    usuarioId = null,
-    acao,
-    entidade,
-    entidadeId = null,
-    ip = null,
-    resultado,
-  },
-  executor = pool,
-) => {
+"use strict";
+
+const { consultar } = require("../db");
+
+async function registrar({ acao, entidade, entidadeId = null, resultado, usuario }, executar = consultar) {
+  await executar(
+    `INSERT INTO auditoria (cliente_id, usuario_id, acao, entidade, entidade_id, ip, resultado)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [usuario?.clienteId ?? null, usuario?.usuarioId ?? null, acao, entidade, entidadeId,
+      usuario?.ip ? String(usuario.ip).slice(0, 45) : null, resultado],
+  );
+}
+
+// Para falhas: a auditoria não pode esconder o erro original se ela mesma falhar.
+async function registrarSemFalhar(dados) {
   try {
-    await executor.execute(
-      `INSERT INTO auditoria
-         (cliente_id, usuario_id, acao, entidade, entidade_id, ip, resultado)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [
-        clienteId,
-        usuarioId,
-        acao,
-        entidade,
-        entidadeId,
-        ip ? String(ip).slice(0, 45) : null,
-        resultado,
-      ],
-    );
+    await registrar(dados);
   } catch (erro) {
-    // Dentro de uma transação o erro precisa subir para desfazer tudo.
-    if (executor !== pool) {
-      throw erro;
-    }
-
-    console.error("[auditoria] falha ao registrar:", erro.message);
+    console.error("erro ao gravar auditoria:", erro.code || erro.name);
   }
-};
+}
 
-module.exports = { registrarAuditoria };
+module.exports = { registrar, registrarSemFalhar };

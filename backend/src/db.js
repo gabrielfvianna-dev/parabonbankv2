@@ -1,36 +1,45 @@
+// Conexão com o MySQL (usuário parabon_api, com permissões mínimas).
+//
+// Todo SQL usa "?" com os valores separados: o driver escapa tudo, sem SQL Injection.
+// Datas voltam como texto ("AAAA-MM-DD HH:MM:SS") e DECIMAL como texto ("123.45"),
+// para não perder centavos nem mudar de fuso no caminho.
+
+"use strict";
+
 const mysql = require("mysql2/promise");
+const { config } = require("./config");
 
-const config = require("./config");
-
-// Pool de conexões com o MySQL.
-// dateStrings: as datas chegam como texto ("2026-10-19 15:07:00"),
-// evitando conversões de fuso horário.
-// decimalNumbers fica desligado: valores DECIMAL chegam como texto
-// e são convertidos para centavos em utils/dinheiro.js, sem perder precisão.
 const pool = mysql.createPool({
   ...config.db,
-  charset: "utf8mb4",
-  dateStrings: true,
-  waitForConnections: true,
   connectionLimit: 10,
+  dateStrings: true,
+  decimalNumbers: false,
+  supportBigNumbers: true,
+  bigNumberStrings: false,
+  charset: "utf8mb4",
 });
 
-// Executa uma função dentro de uma transação.
-// Se a função lançar erro, tudo é desfeito (ROLLBACK).
-const transacao = async (fn) => {
-  const conexao = await pool.getConnection();
+// Consulta simples, fora de transação. Devolve as linhas.
+async function consultar(sql, valores = []) {
+  const [linhas] = await pool.query(sql, valores);
+  return linhas;
+}
 
+// Executa várias operações como uma só: ou tudo grava, ou nada grava.
+async function transacao(trabalho) {
+  const conexao = await pool.getConnection();
   try {
     await conexao.beginTransaction();
-    const resultado = await fn(conexao);
+    const consultarNaTransacao = async (sql, valores = []) => (await conexao.query(sql, valores))[0];
+    const resultado = await trabalho(consultarNaTransacao);
     await conexao.commit();
     return resultado;
   } catch (erro) {
-    await conexao.rollback();
+    await conexao.rollback().catch(() => {});
     throw erro;
   } finally {
     conexao.release();
   }
-};
+}
 
-module.exports = { pool, transacao };
+module.exports = { pool, consultar, transacao };

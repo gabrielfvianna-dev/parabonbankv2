@@ -1,85 +1,86 @@
-const { paraCentavos, paraNumero } = require("./dinheiro");
+// Converte as linhas do banco para o JSON que o app espera.
+// Os nomes dos campos são os mesmos que as telas já usam (dashboard.js e pix.js).
 
-// Converte "AAAA-MM-DD" (MySQL) para "DD-MM-AAAA" (formato usado no app).
-const dataParaApp = (dataSql) => {
-  if (!dataSql) {
-    return null;
-  }
+"use strict";
 
-  const [ano, mes, dia] = dataSql.slice(0, 10).split("-");
+const { centavosParaReais, textoParaCentavos } = require("./dinheiro");
+
+// "2026-11-29 10:30:00" -> "2026-11-29T10:30:00" (o app entende esse formato).
+const dataHora = (texto) => (texto ? String(texto).replace(" ", "T") : null);
+
+// "1990-05-10" -> "10-05-1990" (mesmo formato do cadastro).
+const data = (texto) => {
+  if (!texto) return null;
+  const [ano, mes, dia] = String(texto).slice(0, 10).split("-");
   return `${dia}-${mes}-${ano}`;
 };
 
-// Converte "AAAA-MM-DD HH:MM:SS" (MySQL) para ISO 8601 ("AAAA-MM-DDTHH:MM:SS").
-const dataHoraParaApp = (dataHoraSql) => {
-  return dataHoraSql ? dataHoraSql.replace(" ", "T") : null;
+const reais = (texto) => (texto === null || texto === undefined ? null : centavosParaReais(textoParaCentavos(texto)));
+
+function cliente(linha, abertos) {
+  return {
+    id: Number(linha.id),
+    // PF = conta pessoal (CPF); PJ = conta empresarial (CNPJ, nome = razão social, social = fantasia).
+    personType: linha.tipo_pessoa || "PF",
+    fullName: linha.nome_completo,
+    socialName: linha.nome_social,
+    cpf: abertos.cpf ?? null,
+    cnpj: abertos.cnpj ?? null,
+    birthDate: data(linha.data_nascimento),
+    email: abertos.email ?? null,
+    phone: abertos.telefone ?? null,
+    status: linha.status,
+    createdAt: dataHora(linha.data_cadastro),
+    lastAccessAt: dataHora(linha.ultimo_acesso),
+  };
+}
+
+function conta(linha) {
+  return {
+    id: Number(linha.id),
+    bankCode: linha.codigo_banco,
+    agency: linha.codigo_agencia,
+    agencyDigit: linha.digito_agencia,
+    accountNumber: linha.numero_conta,
+    accountDigit: linha.digito,
+    accountType: linha.tipo_conta,
+    balance: reais(linha.saldo),
+    overdraftLimit: reais(linha.limite_cheque_especial),
+    status: linha.status,
+    holderType: linha.tipo_titular,
+    openedAt: dataHora(linha.data_abertura),
+  };
+}
+
+function transacao(linha) {
+  return {
+    id: Number(linha.id),
+    type: linha.tipo,
+    amount: reais(linha.valor),
+    description: linha.descricao,
+    dateTime: dataHora(linha.data_hora),
+    balanceBefore: reais(linha.saldo_anterior),
+    balanceAfter: reais(linha.saldo_posterior),
+    status: linha.status,
+    identifier: linha.identificador,
+  };
+}
+
+function chavePix(linha, valorAberto) {
+  return {
+    id: Number(linha.id),
+    keyType: linha.tipo_chave,
+    key: valorAberto,
+    status: linha.status,
+    createdAt: dataHora(linha.criada_em),
+  };
+}
+
+// Esconde o meio do número da conta: quem consulta uma chave confere o titular,
+// mas não leva o número completo da conta de outra pessoa.
+const mascararConta = (numero) => {
+  const texto = String(numero || "");
+  return texto.length <= 4 ? texto : `${"•".repeat(texto.length - 4)}${texto.slice(-4)}`;
 };
 
-// Converte uma linha da tabela cliente para o JSON do app.
-// Os nomes seguem os campos do frontend (fullName, cpf, birthDate, email, phone).
-const formatarCliente = (cliente) => ({
-  id: Number(cliente.id),
-  fullName: cliente.nome_completo,
-  socialName: cliente.nome_social,
-  cpf: cliente.cpf,
-  birthDate: dataParaApp(cliente.data_nascimento),
-  email: cliente.email,
-  phone: cliente.telefone,
-  status: cliente.status,
-  createdAt: dataHoraParaApp(cliente.data_cadastro),
-  lastAccessAt: dataHoraParaApp(cliente.ultimo_acesso),
-});
-
-// Converte uma linha da tabela conta (com dados da agência) para o JSON do app.
-const formatarConta = (conta) => ({
-  id: Number(conta.id),
-  bankCode: conta.codigo_banco,
-  agency: conta.codigo_agencia,
-  agencyDigit: conta.digito_agencia,
-  accountNumber: conta.numero_conta,
-  accountDigit: conta.digito,
-  accountType: conta.tipo_conta,
-  balance: paraNumero(paraCentavos(conta.saldo)),
-  overdraftLimit: paraNumero(paraCentavos(conta.limite_cheque_especial)),
-  status: conta.status,
-  holderType: conta.tipo_titular,
-  openedAt: dataHoraParaApp(conta.data_abertura),
-});
-
-// Converte uma linha da tabela transacao para o JSON do app.
-const formatarTransacao = (transacao) => ({
-  id: Number(transacao.id),
-  type: transacao.tipo,
-  amount: paraNumero(paraCentavos(transacao.valor)),
-  description: transacao.descricao,
-  balanceBefore:
-    transacao.saldo_anterior === null
-      ? null
-      : paraNumero(paraCentavos(transacao.saldo_anterior)),
-  balanceAfter:
-    transacao.saldo_posterior === null
-      ? null
-      : paraNumero(paraCentavos(transacao.saldo_posterior)),
-  status: transacao.status,
-  identifier: transacao.identificador,
-  dateTime: dataHoraParaApp(transacao.data_hora),
-});
-
-// Converte uma linha da tabela chave_pix para o JSON do app.
-const formatarChavePix = (chave) => ({
-  id: Number(chave.id),
-  accountId: Number(chave.conta_id),
-  keyType: chave.tipo_chave,
-  key: chave.chave,
-  status: chave.status,
-  createdAt: dataHoraParaApp(chave.criada_em),
-});
-
-module.exports = {
-  dataParaApp,
-  dataHoraParaApp,
-  formatarCliente,
-  formatarConta,
-  formatarTransacao,
-  formatarChavePix,
-};
+module.exports = { dataHora, data, reais, cliente, conta, transacao, chavePix, mascararConta };
